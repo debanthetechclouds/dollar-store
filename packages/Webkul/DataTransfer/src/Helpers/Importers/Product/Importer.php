@@ -1113,26 +1113,71 @@ class Importer extends AbstractImporter
     /**
      * Prepare categories from current batch
      */
+    // public function prepareCategories(array $rowData, array &$categories): void
+    // {
+    //     if (empty($rowData['categories'])) {
+    //         return;
+    //     }
+
+    //     /**
+    //      * Reset the sku categories data to prevent
+    //      * data duplication in case of multiple locales
+    //      */
+    //     $categories[$rowData['sku']] = [];
+
+    //     $names = explode('/', $rowData['categories'] ?? '');
+
+    //     $categoryIds = [];
+
+    //     foreach ($names as $name) {
+    //         if (isset($this->categories[$name])) {
+    //             $categoryIds = array_merge($categoryIds, $this->categories[$name]);
+
+    //             continue;
+    //         }
+
+    //         $this->categories[$name] = $this->categoryRepository
+    //             ->whereTranslation('name', $name)
+    //             ->pluck('id')
+    //             ->toArray();
+
+    //         $categoryIds = array_merge($categoryIds, $this->categories[$name]);
+    //     }
+
+    //     $categories[$rowData['sku']] = $categoryIds;
+    // }
     public function prepareCategories(array $rowData, array &$categories): void
     {
         if (empty($rowData['categories'])) {
             return;
         }
+    
+    /**
+     * Reset the sku categories data to prevent
+     * data duplication in case of multiple locales
+     */
+    $categories[$rowData['sku']] = [];
 
-        /**
-         * Reset the sku categories data to prevent
-         * data duplication in case of multiple locales
-         */
-        $categories[$rowData['sku']] = [];
+    // Split by pipe to handle multiple category paths
+    $categoryPaths = explode('|', $rowData['categories'] ?? '');
 
-        $names = explode('/', $rowData['categories'] ?? '');
+    $categoryIds = [];
 
-        $categoryIds = [];
+    foreach ($categoryPaths as $path) {
+        $path = trim($path); // Remove extra spaces
+        
+        if (empty($path)) {
+            continue;
+        }
+
+        // Split each path by / to handle hierarchical categories
+        $names = explode('/', $path);
 
         foreach ($names as $name) {
+            $name = trim($name);
+            
             if (isset($this->categories[$name])) {
                 $categoryIds = array_merge($categoryIds, $this->categories[$name]);
-
                 continue;
             }
 
@@ -1143,9 +1188,10 @@ class Importer extends AbstractImporter
 
             $categoryIds = array_merge($categoryIds, $this->categories[$name]);
         }
-
-        $categories[$rowData['sku']] = $categoryIds;
     }
+
+    $categories[$rowData['sku']] = array_unique($categoryIds);
+}
 
     /**
      * Save categories from current batch
@@ -1753,6 +1799,10 @@ class Importer extends AbstractImporter
 
                 foreach ($option['skus'] as $associatedSKU => $optionProduct) {
                     $associatedProduct = $this->skuStorage->get($associatedSKU);
+                    // Skip if product not found
+                    if ($associatedProduct === null) {
+                        continue;
+                    }
 
                     $upsertData['products'][] = [
                         'product_bundle_option_id' => $bundleOption->id,

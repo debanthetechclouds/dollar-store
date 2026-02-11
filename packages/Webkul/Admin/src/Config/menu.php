@@ -360,4 +360,5 @@ return [
         'sort'       => 9,
         'icon'       => 'icon-configuration',
     ],
+    
 ];
